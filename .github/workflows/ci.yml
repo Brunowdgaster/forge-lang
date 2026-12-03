@@ -21,11 +21,11 @@ jobs:
   # de arquivos muda o numero por um fator de 5,5x.
   portes:
     runs-on: ubuntu-latest
-    name: portes do verificador (OCaml, F#, SML, Prolog, Racket, Lisp)
+    name: portes do verificador (OCaml, F#, SML, Prolog, Racket, Lisp, Scheme x2)
     steps:
       - uses: actions/checkout@v5
 
-      - name: instalar GHC e OCaml
+      - name: instalar GHC, OCaml e os demais interpretadores
         run: |
           set -euo pipefail
           sudo apt-get update -qq
@@ -91,6 +91,42 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+
+      # ---------------------------------------------------------------
+      # As provas formais. Compilar NAO e provar, e este passo existe
+      # para separar as duas coisas.
+      #
+      # Um arquivo de Coq compila com `Admitted` no lugar de `Qed` -- e
+      # `Admitted` aceita o enunciado SEM PROVA, com um aviso que ninguem
+      # le. Entao "a prova compilou" e afirmacao sobre sintaxe, nao sobre
+      # verdade.
+      #
+      # O `proofs/verifica.sh` exige que `Print Assumptions` responda
+      # "Closed under the global context" -- lista de axiomas VAZIA -- e
+      # falha se nao responder.
+      - name: Coq, para a prova do teste de ocorrencia
+        run: sudo apt-get install -y -qq coq
+
+      - name: as provas formais, em modo estrito
+        env:
+          # Exige o Coq. NAO exige o Agda: o arquivo em Agda esta escrito e
+          # ainda NAO foi verificado por compilador nenhum, e esta dito no
+          # proprio arquivo e em proofs/PROVA.md.
+          #
+          # Quando o Agda for verificado, esta variavel passa a valer para
+          # os dois e o `agda` entra no apt-get acima. Ligar antes faria a
+          # CI exigir o que nao esta pronto -- ou, pior, passar por engano
+          # se o `verifica.sh` tratasse ausencia como sucesso.
+          P02_PROVAS_EXIGE: ""
+        run: |
+          ./proofs/verifica.sh
+          # E a checagem que NAO depende do modo estrito: o Coq tem de ter
+          # rodado. Sem esta linha, um runner sem coqc mostraria "pulado"
+          # num relatorio verde -- a licao que o p05, o p09 e o p13 pagaram.
+          command -v coqc >/dev/null || {
+            echo "coqc ausente: a prova em Coq NAO rodou, e ela e obrigatoria"
+            exit 1
+          }
       - name: instalar GHC
         run: |
           sudo apt-get update -qq

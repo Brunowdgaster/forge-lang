@@ -6,3 +6,15 @@ dist-newstyle/
 *.fasm
 .vscode/
 .idea/
+
+# Artefatos do coqc. O .vo e a prova COMPILADA -- versiona-lo seria
+# versionar binario, e pior: alguem poderia confiar nele sem recompilar.
+# A prova e o .v; o resto e derivado e o verifica.sh refaz.
+proofs/coq/*.vo
+proofs/coq/*.vok
+proofs/coq/*.vos
+proofs/coq/*.glob
+proofs/coq/.*.aux
+# Idem para o Agda.
+proofs/agda/_build/
+proofs/agda/*.agdai
