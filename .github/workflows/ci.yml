@@ -28,10 +28,32 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # ## Limite de tempo tambem AQUI, e por que
+      #
+      # Este passo levou 49 SEGUNDOS numa execucao e passou de 9 MINUTOS na
+      # seguinte, com os mesmos pacotes menos dois. O conteudo nao mudou de
+      # forma que explicasse isso, e as duas causas externas conhecidas sao:
+      #
+      #   * espelho do Ubuntu degradado -- na mesma hora, um `apt-get
+      #     install` nesta maquina devolveu `404 Not Found` num `.deb` de
+      #     dependencia, e o `update` fica tentando;
+      #   * a trava do `dpkg` presa por um `unattended-upgrades` que o proprio
+      #     runner roda no boot. O apt ESPERA por ela, sem dizer que espera.
+      #
+      # Nao sei qual das duas foi, e nao vou afirmar uma. O que da para fazer
+      # e nao deixar o passo correr indefinidamente: com `timeout-minutes` o
+      # job falha em 12 minutos com o log do apt, em vez de consumir o limite
+      # do job inteiro num passo de instalacao.
+      #
+      # `-qq` fica, mas e um incomodo aqui: ele silencia justamente as linhas
+      # de progresso que diriam em que arquivo o apt esta parado.
       - name: instalar GHC, OCaml e os demais interpretadores
+        timeout-minutes: 12
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
+          # `-o DPkg::Lock::Timeout` faz o apt DESISTIR da trava em vez de
+          # esperar para sempre, e dizer que desistiu.
+          sudo apt-get -o DPkg::Lock::Timeout=120 update -qq
           # `--no-install-recommends` no Racket: o pacote cheio arrasta
           # documentacao e bibliotecas graficas que nada aqui usa, e o
           # verificador so precisa de `racket/base`, `racket/match`,
@@ -44,15 +66,6 @@ jobs:
           # `ports/sml/roda.sh` o invoca sozinho se o fonte for mais novo que
           # o binario -- entao nao ha passo de build separado aqui.
           sudo apt-get install -y -qq mlton
-          # Os DOIS Schemes, e a razao de serem dois esta no
-          # ports/scheme/roda_mit.sh: o mesmo arquivo R7RS em duas
-          # implementacoes independentes diz que o resultado nao depende de
-          # nenhuma delas -- igual ao mesmo Verilog em Icarus e Verilator no
-          # p09-silicon.
-          #
-          # E pagou: o MIT recusou `char-whitespace?`, que esta em
-          # `(scheme char)` e nao em `(scheme base)`. O Guile dera 23/23
-          # sobre esse import errado.
           ghc --version
           ocamlopt -version
           swipl --version
@@ -107,6 +120,15 @@ jobs:
       # `DEBIAN_FRONTEND` fica como higiene, nao como correcao: a causa
       # medida nao foi essa, e deixar o comentario antigo seria registrar uma
       # hipotese refutada como se fosse o diagnostico.
+      # ## E por que os DOIS
+      #
+      # O mesmo arquivo R7RS em duas implementacoes independentes diz que o
+      # resultado nao depende de nenhuma delas -- igual ao mesmo Verilog em
+      # Icarus e Verilator no p09-silicon.
+      #
+      # E pagou: o MIT recusou `char-whitespace?`, que esta em
+      # `(scheme char)` e nao em `(scheme base)`. O import estava errado pelo
+      # PADRAO, e o Guile dera 23/23 sobre ele.
       - name: os dois Schemes (Guile e MIT), em passo separado
         timeout-minutes: 8
         env:

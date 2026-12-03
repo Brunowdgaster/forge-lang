@@ -528,6 +528,128 @@ Agda, Idris) existem para resolver: elas verificam o algoritmo contra o
 
 `ports/README.md` tem o ensaio completo.
 
+## A prova formal: o teste de ocorrência é necessidade lógica, não precaução
+
+Os sete portes **implementam** o Algoritmo W e concordam byte a byte em 23
+casos. Nenhum deles **prova** nada: 23 casos é 23 casos.
+
+[`proofs/coq/Ocorrencia.v`](proofs/coq/Ocorrencia.v) prova, em Coq:
+
+```coq
+Theorem ocorre_impede_unificacao :
+  forall v t s, ocorre v t = true -> t <> Var v ->
+                aplica s (Var v) <> aplica s t.
+```
+
+> Se uma variável de tipo `v` ocorre **propriamente** dentro de um tipo `t`,
+> então **não existe substituição alguma** que unifique `Var v` com `t`.
+
+### O que isso muda em relação ao que o código já dizia
+
+Os sete portes todos têm esta linha, com pequenas variações de sintaxe:
+
+```scheme
+((esta? v (ftv t))
+ (falha (string-append "tipo infinito: " v " ocorre em " (pretty-type t))))
+```
+
+A justificativa sempre foi informal: *"sem o teste de ocorrência a inferência
+entra em laço, ou constrói um tipo cíclico"*. O teorema diz a coisa mais
+exata e mais forte: **não é que o algoritmo se perderia — é que não existe
+resposta.** Recusar é a única coisa correta a fazer.
+
+### Compilar não é provar
+
+Este é o ponto que o [`proofs/verifica.sh`](proofs/verifica.sh) existe para
+garantir.
+
+Um arquivo de Coq compila com `Admitted` no lugar de `Qed` — e `Admitted`
+**aceita o enunciado sem prova nenhuma**, com um aviso que ninguém lê. Então
+"a prova compilou" é uma afirmação sobre sintaxe, não sobre verdade.
+
+O script exige que `Print Assumptions` responda com a lista de axiomas
+**vazia**, e falha se não responder:
+
+```
+=== Coq — Cálculo de Construções Indutivas ===
+  The Coq Proof Assistant, version 8.20.1
+  OK     compilou
+  OK     Print Assumptions: fechada sob o contexto global (NENHUM axioma)
+```
+
+Sem axiomas — nem os opcionais do próprio Coq.
+
+### Duas decisões de escopo, ditas antes de alguém perguntar
+
+**Não tentei provar correção e completude do Algoritmo W.** Isso é um
+resultado conhecido cuja formalização é trabalho de meses e milhares de
+linhas. Tentá-lo aqui produziria uma prova pela metade, e uma prova pela
+metade não prova nada. Este teorema é **pequeno e verdadeiro**.
+
+**A substituição é função total, não lista associativa.** Nos portes ela é
+lista, com as variáveis não ligadas indo para si mesmas. Função total é
+**mais geral**: toda lista induz uma dessas, e o teorema vale também para as
+que nenhuma lista finita representa — que é exatamente a objeção que alguém
+levantaria (*"e se houvesse uma substituição infinita?"*). Nem essa serve.
+
+### O corolário sobre o Prolog
+
+O porte em Prolog entrou neste projeto esperando ganhar a unificação de
+graça, e a expectativa foi refutada: o `=/2` **não faz teste de ocorrência**.
+
+```prolog
+?- t0 = (t0 -> t1).
+t0 = (t0->t1).        % aceita, e constroi um termo CICLICO
+```
+
+O caso está instanciado e provado no arquivo:
+
+```coq
+Example prolog_aceita_o_que_nao_tem_solucao :
+  forall s, aplica s (Var 0) <> aplica s (Fun (Var 0) (Var 1)).
+```
+
+Então o `=/2` padrão devolve **"sim"** onde o Coq prova que não há resposta
+nenhuma. Não é uma escolha de desempenho discutível: para este uso é uma
+**resposta errada**, e os sete portes acertaram ao não usá-lo.
+
+A afirmação é **estreita**. Prolog tem suas razões — o teste custa tempo em
+cada unificação, e a maioria dos programas Prolog nunca precisa dele. O que
+está dito é que, em **inferência de tipos**, o padrão é inseguro.
+
+### O estado, e o que ainda não foi verificado
+
+| assistente | fundamento | estado |
+|---|---|---|
+| **Coq** 8.20.1 | Cálculo de Construções Indutivas | ✅ **verificado, sem axiomas** |
+| **Agda** | Teoria de Tipos de Martin-Löf | ⬜ **escrito, NÃO verificado** |
+| **Lean 4** | CCI com *proof irrelevance* | ⬜ não começado |
+
+[`proofs/agda/Ocorrencia.agda`](proofs/agda/Ocorrencia.agda) está escrito e
+**não passou por compilador nenhum** — a instalação do Agda falhou duas vezes
+nesta máquina (um 404 do apt num `.deb` de dependência, depois o sistema
+matou o processo por falta de memória). O aviso está no topo do próprio
+arquivo, e a CI **exige o Coq e não exige o Agda**.
+
+Um arquivo não verificado no repositório não é problema. Um arquivo não
+verificado **contado como prova** seria.
+
+A razão de querer o segundo não é redundância: Coq e Agda têm **fundamentos
+diferentes** — `Prop` separado de `Set` contra proposição-é-tipo. O mesmo
+teorema atravessar os dois diria que ele não depende de uma escolha
+fundacional, o que é bem mais forte que "compila no Coq".
+
+### E o limite desta prova
+
+O teorema é sobre o **modelo de tipos definido nos arquivos de prova**, não
+sobre o código em Haskell nem em nenhum dos sete portes. Ligar os dois
+exigiria extrair código do Coq (daria um oitavo porte, provado, com outro
+contrato) ou verificar o Haskell contra esta especificação (precisaria de uma
+semântica formal de Haskell). Nenhuma das duas foi feita.
+
+O detalhe de por que este teorema e não outro está em
+[`proofs/PROVA.md`](proofs/PROVA.md).
+
 ## Linguagens e ferramentas
 
 | Ferramenta | Onde é usada | Por que ela, e não outra | Alternativa descartada |
