@@ -67,6 +67,19 @@ declare -A CMD=(
   # recompila se o fonte for mais novo -- entao a entrada aqui e o runner, nao
   # o binario, para que a suite nao precise saber que ele existe.
   [sml]="bash ports/sml/roda.sh"
+  # Guile roda o arquivo R7RS interpretado. O runner passa `--r7rs` (sem ela o
+  # `(import ...)` do topo e erro de sintaxe) e `--no-auto-compile` (com ela,
+  # o Guile escreveria ";;; compiling ..." no STDERR na primeira execucao e em
+  # nenhuma das seguintes -- um teste que falha uma vez e passa depois).
+  [scheme]="bash ports/scheme/roda.sh"
+  # O MESMO arquivo do porte em Scheme, num segundo interpretador. Nao e um
+  # porte novo: e a prova de que o resultado nao depende do Guile, igual ao
+  # mesmo Verilog passando por Icarus e Verilator no p09-silicon.
+  #
+  # Pagou-se na primeira tentativa: o MIT recusou `char-whitespace?`, que esta
+  # em `(scheme char)` e nao em `(scheme base)`. O import estava errado pelo
+  # PADRAO, e o Guile dera 23/23 sobre ele.
+  [scheme-mit]="bash ports/scheme/roda_mit.sh"
 )
 
 declare -A COMO=(
@@ -76,9 +89,11 @@ declare -A COMO=(
   [racket]="sudo apt-get install -y racket   (nao ha o que compilar)"
   [lisp]="sudo apt-get install -y sbcl   (nao ha o que compilar)"
   [sml]="sudo apt-get install -y mlton   (o roda.sh compila sozinho)"
+  [scheme]="sudo apt-get install -y guile-3.0   (nao ha o que compilar)"
+  [scheme-mit]="sudo apt-get install -y mit-scheme   (nao ha o que compilar)"
 )
 
-ORDEM=(ocaml fsharp sml prolog racket lisp)
+ORDEM=(ocaml fsharp sml prolog racket lisp scheme scheme-mit)
 [ $# -gt 0 ] && ORDEM=("$@")
 
 echo

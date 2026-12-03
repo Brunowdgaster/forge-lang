@@ -271,7 +271,7 @@ Quatro decisões estruturais:
 Referência da linguagem: [docs/LANGUAGE.md](docs/LANGUAGE.md).
 Desenho das closures: [docs/PHASE2.md](docs/PHASE2.md).
 
-## Seis portes do verificador: OCaml, F#, Standard ML, Prolog, Racket e Common Lisp
+## Sete portes do verificador: OCaml, F#, Standard ML, Prolog, Racket, Common Lisp e Scheme
 
 O mesmo Algoritmo W em **três linguagens da mesma família**, com saída **byte a
 byte idêntica** nos 23 casos de `tests/`.
@@ -374,6 +374,146 @@ O controle com o OCaml é o que prova a causa: ele também melhorou, mas só 1,5
 porque é **um** arquivo de 1,6 MB. O confundidor não foi carga de CPU, foi
 **sistema de arquivos** — variável que o resto do portfólio não tinha
 encontrado, e por isso a tabela declara onde foi medida.
+
+### O sétimo porte: Scheme, e o custo que eu atribuí à coisa errada
+
+O porte em Scheme existia para medir, numa terceira linguagem, o mesmo custo
+que o par Racket/Common Lisp já tinha medido: **quanto custa não ter
+casamento de padrão**. A resposta lá foi **18 linhas, 4,5 %**.
+
+A medição em Scheme deu **+152 linhas, +38 %** — oito vezes maior. E ao
+decompor o número, a causa não era o `match`:
+
+| de onde vêm as 152 linhas | Racket | Scheme | diferença |
+|---|---|---|---|
+| os treze registros | 15 (`struct`) | **71** (`define-record-type`) | **+56** |
+| as dez funções de lista | 4 (`require`) | **53** (escritas à mão) | **+49** |
+| o resto (`cond` em vez de `match`, aninhamento de `let-values`) | — | — | ~+47 |
+
+**105 das 152 linhas — 69 % — são biblioteca padrão, não expressividade.**
+
+* `filter`, `sort`, `remove-duplicates` e `string-join` **não estão no R7RS
+  small**. Guile e Chez têm as quatro, com assinaturas incompatíveis
+  (`(sort lista <)` contra `(sort < lista)`), então usar a da implementação
+  amarraria o arquivo a um Scheme. As dez estão escritas no porte.
+* `define-record-type` **obriga a nomear** o construtor, o predicado e cada
+  acessor; `struct` do Racket os deriva. São quatro linhas contra uma, treze
+  vezes.
+
+O custo real de não ter `match` é os ~47 restantes — **12 %**, três vezes o
+que o Common Lisp pagou, e ainda assim a parte menor do total.
+
+> A conclusão que eu ia escrever era "Scheme é 38 % mais verboso porque não
+> tem casamento de padrão". Ela está errada, e foi a decomposição que a
+> derrubou: **Scheme é mais verboso porque a biblioteca padrão é menor.**
+> São duas afirmações diferentes sobre a mesma linguagem, e só uma é
+> sustentada pelos números.
+
+### Um efeito colateral que a contagem de linhas esconde
+
+O porte em Racket teve um defeito que custou a primeira execução: as structs
+`var` e `app` colidiram com **formas de padrão do `racket/match`**, e o
+sombreamento transformou um teste de tipo num curinga silencioso.
+
+**Em Scheme essa colisão não pode acontecer.** Cada nome — construtor,
+predicado, acessor — é escrito à mão, e uma colisão seria uma redefinição
+visível no arquivo. As 56 linhas extras de registro compram isso.
+
+### O erro viaja numa continuação, não numa exceção
+
+R7RS tem `guard` e `raise`, que dariam o equivalente ao `with-handlers` do
+Racket. O porte usa `call-with-current-continuation`, por duas razões de peso
+muito diferente:
+
+1. é o mecanismo que Scheme tem desde 1975, não depende de biblioteca nem de
+   modo de compatibilidade, e exibi-lo é parte do que o porte mostra;
+2. o Guile escreve no **stderr** quando o programa usa um nome de
+   `(scheme base)` que sombreia o núcleo:
+
+   ```
+   WARNING: (guile-user): imported module (scheme base)
+            overrides core binding `raise'
+   ```
+
+   E este projeto compara stderr **byte a byte** nos seis casos de erro. O
+   aviso quebraria a comparação por um motivo que nada tem a ver com tipos.
+
+A segunda razão explica também por que `esta?` e `busca` estão escritos à mão
+em vez de `member` e `assoc`, e por que `exit` chega renomeado:
+
+```scheme
+(import (rename (scheme process-context) (exit sair)))
+```
+
+`rename` é sintaxe R7RS padrão, não truque de Guile: com ela o nome `exit`
+nunca é ligado, não há sombreamento, e não há aviso.
+
+### A segunda implementação, que custou duas tentativas e pagou as duas
+
+A intenção era que o mesmo arquivo rodasse em dois Schemes independentes — a
+mesma prova que o `p09-silicon` obtém rodando o mesmo Verilog em Icarus e
+Verilator. **Funciona**, e o caminho até lá vale mais que o resultado.
+
+#### O Chez Scheme não serve, e o motivo não é o código
+
+```
+$ chezscheme --program forge-check.scm types tests/ok/arit.fg
+Exception: library (scheme base) not found
+```
+
+O Chez 10 implementa **R6RS** — `(import (rnrs))` funciona, medido — e não
+traz as bibliotecas do R7RS. Não é o programa usando algo fora do padrão: é a
+implementação não oferecendo o padrão, e nenhuma linha do porte muda isso.
+
+Eu havia escrito no cabeçalho que as funções à mão faziam o arquivo "deixar de
+depender de qual Scheme o roda". Era falso, e está corrigido: elas removem a
+dependência de **assinatura**, que é real e diferente.
+
+#### O MIT Scheme serve, e encontrou um defeito que o Guile escondia
+
+```
+$ mit-scheme --quiet --load forge-check.scm -- types composicao.fg
+;Unbound variable: char-whitespace?
+```
+
+`char-whitespace?`, `char-alphabetic?` e `char-numeric?` estão em
+**`(scheme char)`**, não em `(scheme base)`. O meu import estava errado pelo
+padrão — e o Guile rodou os 23 casos sem reclamar, porque oferece os
+predicados de qualquer forma.
+
+**Uma implementação permissiva não é mais conveniente: ela esconde o defeito
+até o dia em que alguém roda o arquivo em outro lugar.** O Guile deu 23/23
+sobre um import inválido; o MIT recusou na primeira linha que usava um deles.
+
+#### E a incompatibilidade que sobrou está na função que o padrão define
+
+`(command-line)` é do R7RS, e as duas devolvem coisas diferentes:
+
+```
+Guile:  ("forge-check.scm" "types" "arit.fg")
+MIT:    ("mit-scheme" "--quiet" "--load" "forge-check.scm" "--"
+         "types" "arit.fg")
+```
+
+As duas estão **dentro do padrão**: o R7RS diz que `command-line` devolve "a
+linha de comando passada ao processo" e deixa o conteúdo por conta da
+implementação.
+
+O irônico: das onze funções que este porte escreve à mão para não depender da
+implementação, nenhuma era `command-line`. A incompatibilidade que sobrou está
+justamente na que o padrão define e que eu assumi portável. O contorno é uma
+varredura pelo primeiro verbo conhecido, e o limite dela está escrito no
+arquivo.
+
+#### O resultado
+
+```
+Guile 3.0.11      == referência (Haskell): IDENTICO
+MIT/GNU Scheme 12 == referência (Haskell): IDENTICO
+```
+
+Inclusive o `forall t2 t3 t4. (t3 -> t4) -> (t2 -> t3) -> t2 -> t4`, que
+exige gerar as variáveis frescas na mesma ordem que o Haskell.
 
 ### O limite de verificar por equivalência
 

@@ -1,0 +1,8 @@
+(import (scheme base) (scheme write) (scheme process-context) (scheme file))
+(define-record-type <tv> (make-tv nome) tv? (nome tv-nome))
+(define (falha m) (raise (cons (quote erro-forge) m)))
+(display (guard (e ((pair? e) (string-append "pego: " (cdr e)))) (falha "ok")))
+(newline)
+(display (tv-nome (make-tv "t0"))) (newline)
+(display (assoc "b" (list (cons "a" 1) (cons "b" 2)))) (newline)
+(write (command-line)) (newline)

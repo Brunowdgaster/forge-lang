@@ -41,12 +41,26 @@ jobs:
           # `ports/sml/roda.sh` o invoca sozinho se o fonte for mais novo que
           # o binario -- entao nao ha passo de build separado aqui.
           sudo apt-get install -y -qq mlton
+          # Os DOIS Schemes, e a razao de serem dois esta no
+          # ports/scheme/roda_mit.sh: o mesmo arquivo R7RS em duas
+          # implementacoes independentes diz que o resultado nao depende de
+          # nenhuma delas -- igual ao mesmo Verilog em Icarus e Verilator no
+          # p09-silicon.
+          #
+          # E pagou: o MIT recusou `char-whitespace?`, que esta em
+          # `(scheme char)` e nao em `(scheme base)`. O Guile dera 23/23
+          # sobre esse import errado.
+          sudo apt-get install -y -qq guile-3.0 mit-scheme
           ghc --version
           ocamlopt -version
           swipl --version
           racket --version
           sbcl --version
           mlton 2>&1 | head -1 || true
+          guile --version | head -1
+          # O MIT imprime o banner no stdout e entra no REPL: a entrada
+          # fechada e obrigatoria, senao o passo espera para sempre.
+          mit-scheme --version </dev/null 2>&1 | head -2 || true
 
       - uses: actions/setup-dotnet@v4
         with:
