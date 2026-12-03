@@ -22,6 +22,9 @@ jobs:
   portes:
     runs-on: ubuntu-latest
     name: portes do verificador (OCaml, F#, SML, Prolog, Racket, Lisp, Scheme x2)
+    # Sem isto, o travamento de 44 minutos teria rodado ate o limite
+    # padrao do GitHub, que e SEIS HORAS.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
 
@@ -50,17 +53,75 @@ jobs:
           # E pagou: o MIT recusou `char-whitespace?`, que esta em
           # `(scheme char)` e nao em `(scheme base)`. O Guile dera 23/23
           # sobre esse import errado.
-          sudo apt-get install -y -qq guile-3.0 mit-scheme
           ghc --version
           ocamlopt -version
           swipl --version
           racket --version
           sbcl --version
           mlton 2>&1 | head -1 || true
+
+      # Os dois Schemes num passo SEPARADO, com limite de tempo proprio.
+      #
+      # ## O que travou 44 minutos, e nao foi o apt
+      #
+      # Na primeira tentativa a etapa anterior ficou 44 minutos parada e foi
+      # cancelada a mao. O nome dela e "instalar GHC e OCaml", e a hipotese
+      # obvia era um pacote pedindo confirmacao via debconf.
+      #
+      # **O log refutou isso.** Os dois Schemes instalaram em oito segundos:
+      #
+      #     00:46:56  Setting up mit-scheme:amd64 (12.1-4build1) ...
+      #     00:47:04  guile (GNU Guile) 3.0.11
+      #               [nada por 44 minutos]
+      #     01:31:13  Terminate orphan process: pid (3378) (mit-scheme)
+      #
+      # O que travou foi a MINHA linha de sonda, quarenta linhas abaixo no
+      # mesmo passo:
+      #
+      #     mit-scheme --version </dev/null 2>&1 | head -2 || true
+      #
+      # Tres defeitos numa linha:
+      #
+      #   1. **`--version` nao e opcao do MIT Scheme.** Ele nao reclama: cai
+      #      no REPL.
+      #   2. **`| head -2` fecha o cano** depois de duas linhas, e o banner do
+      #      MIT tem mais. A escrita falha, e o tratamento de erro do MIT abre
+      #      o DEPURADOR -- que le do dispositivo de console, nao do stdin. O
+      #      `</dev/null` nao alcanca isso, e era nele que eu confiava.
+      #   3. **`|| true` esconderia a falha** se ela tivesse acontecido em vez
+      #      do travamento.
+      #
+      # O sintoma apontava para o apt porque o NOME do passo fala de apt. Com
+      # tudo numa etapa, o log nao diz qual comando parou -- e o nome aponta
+      # para os dois primeiros, que nao tinham nada a ver.
+      #
+      # Um passo por grupo nao acelera nada. Ele torna o travamento
+      # atribuivel, e e por isso que este existe.
+      #
+      # ## A sonda certa
+      #
+      # Rodar um programa de verdade com `--load`, sem `--version`, sem cano
+      # e sem `|| true`. Se o MIT nao funcionar, o passo FALHA -- e falhar e
+      # o que se quer de uma sonda.
+      #
+      # `DEBIAN_FRONTEND` fica como higiene, nao como correcao: a causa
+      # medida nao foi essa, e deixar o comentario antigo seria registrar uma
+      # hipotese refutada como se fosse o diagnostico.
+      - name: os dois Schemes (Guile e MIT), em passo separado
+        timeout-minutes: 8
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          set -euo pipefail
+          # Sem `-qq` aqui, de proposito: se este passo travar, o log tem de
+          # mostrar em que comando.
+          sudo apt-get install -y guile-3.0
           guile --version | head -1
-          # O MIT imprime o banner no stdout e entra no REPL: a entrada
-          # fechada e obrigatoria, senao o passo espera para sempre.
-          mit-scheme --version </dev/null 2>&1 | head -2 || true
+          sudo apt-get install -y mit-scheme
+          # A sonda: um programa real, entrada fechada, saida INTEIRA (nenhum
+          # `head`), e sem `|| true`.
+          echo '(display "mit ok") (newline)' > /tmp/sonda.scm
+          mit-scheme --quiet --load /tmp/sonda.scm </dev/null
 
       - uses: actions/setup-dotnet@v4
         with:

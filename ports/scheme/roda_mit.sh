@@ -33,11 +33,26 @@
 # diferentes nas duas, as duas dentro do padrão. Ver o comentário em
 # `forge-check.scm`.
 #
-# ## `</dev/null` não é cosmético
+# ## `</dev/null` não é cosmético, e não é suficiente
 #
 # O MIT entra no REPL depois de carregar, se houver um terminal. Sem a entrada
 # fechada, o processo espera para sempre — e num harness isso é um teste que
 # nunca termina, que é pior que um teste que falha.
+#
+# **E o `</dev/null` sozinho não basta.** A CI deste projeto travou 44 minutos
+# numa linha que o tinha:
+#
+#     mit-scheme --version </dev/null 2>&1 | head -2 || true
+#
+# O `head -2` fecha o cano depois de duas linhas, e o banner do MIT tem mais.
+# A escrita falha, o tratamento de erro abre o **depurador**, e o depurador do
+# MIT lê do dispositivo de console — não do stdin. A entrada fechada não
+# alcança isso.
+#
+# A regra que saiu disso, e que este runner segue: ao invocar o MIT, **nunca
+# cortar a saída com `head`** e nunca engolir o retorno com `|| true`. Quem
+# consome a saída aqui é o `ports/verifica.sh`, que a captura inteira antes de
+# comparar — e é por isso que ele não sofre do mesmo problema.
 set -uo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
