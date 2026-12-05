@@ -34,9 +34,11 @@ $ fvm-rust exec fib.fbc                 # a VM em Rust do P01
 > para ordem superior** — a Fase 2 foi implementada: closures, captura de
 > variável livre, composição e aplicação parcial compilam e rodam. Custou
 > **uma** instrução nova na VM do P01. Falta apenas `let rec` local.
-> As outras 14 linguagens previstas no plano do P02 (OCaml, F#, Lisps, Prolog,
-> Lean, Coq, Agda, Idris, Isabelle, TLA+, WAT) ainda não começaram — ver
-> [Estado atual](#estado-atual).
+> **Além do Haskell:** sete portes do verificador (OCaml, F#, Standard ML, Prolog, Racket, Common Lisp, Scheme), a prova em Coq, e um **segundo backend em WebAssembly (WAT)** — ver [Estado atual](#estado-atual).
+>
+> Seguem **bloqueadas** por motivo externo, e não por falta de trabalho: Lean 4, TLA+ e PL/I (negados pelo classificador do ambiente), Agda (precisa de pedido explícito), Idris e Isabelle (sem pacote `apt`).
+>
+> *Este bloco estava desatualizado: ele afirmava que OCaml, F#, os Lisps, Prolog e Coq "ainda não começaram" muito depois de todos estarem no repositório e na CI. Um rótulo que ninguém verifica apodrece, e este apodreceu.*
 
 ## Objetivo do projeto
 
@@ -527,6 +529,121 @@ Agda, Idris) existem para resolver: elas verificam o algoritmo contra o
 **teorema**.
 
 `ports/README.md` tem o ensaio completo.
+
+## WebAssembly (WAT): um segundo backend, e por que ele se liga à AST
+
+O compilador já emitia bytecode para a VM do `p01-metal-vm`. Agora emite
+também **WebAssembly em texto**, e o mesmo `.fg` dá o mesmo número nos dois
+caminhos:
+
+```
+$ forge wat examples/fib.fg > fib.wat
+$ wat2wasm fib.wat -o fib.wasm
+$ node tools/roda_wasm.mjs fib.wasm
+6765
+$ fvm exec fib.fbc
+6765
+```
+
+### A decisão de projeto: AST, e não bytecode
+
+Essa é a parte que vale, e ela **não é a via mais fácil** — é a única que
+funciona.
+
+O bytecode do P01 é uma máquina de pilha. O WebAssembly também é. A tentação é
+traduzir instrução por instrução: `IPush` → `i64.const`, `IAdd` → `i64.add`. E
+por um tempo isso funciona.
+
+**Até chegar em `IJmp` e `IJz`.**
+
+O WebAssembly **não tem salto arbitrário**. Não existe `goto`. Só existem
+`block`, `loop`, `if` e `br`/`br_if`, que saltam para o fim de um bloco que
+*envolve* o salto. É restrição deliberada da especificação: garante que todo
+módulo tenha fluxo de controle **redutível**, o que permite validar e compilar
+em uma passada.
+
+Então traduzir o bytecode exigiria **reconstruir** a estrutura de controle que
+a geração de bytecode acabou de **destruir** — o problema que os compiladores
+para WASM chamam de *relooper* ou *stackifier*, e que é um algoritmo de
+verdade.
+
+A AST ainda **tem** essa estrutura: `EIf` é um `if`, e a recursão é `call`.
+
+> Ligar o backend aqui não evita o trabalho difícil por preguiça — evita
+> **desfazer trabalho que não precisava ter sido feito**.
+
+### As duas metades, e a segunda vale o mesmo
+
+| | |
+|---|---|
+| **8 programas** de primeira ordem | saída **idêntica** à da VM |
+| **8 programas** de ordem superior | **recusados**, citando o motivo |
+
+```
+ok   wat/cobertura   8 programas iguais a VM, 8 recusados por projeto
+```
+
+A segunda metade é o que impede a afirmação de inflar. O backend não suporta
+*closure*, e a suíte **exige** que cada recusa cite um motivo **concreto** —
+`closure`, `SATURADA`, `chamada indireta`, `let rec`. Uma recusa genérica
+passaria no teste sem dizer nada a quem lê, e esconderia uma recusa por *bug*
+atrás de uma recusa por projeto.
+
+É a mesma convenção que o projeto já usa em `tests/phase2`: **uma limitação que
+ninguém testa é uma limitação que se torna defeito silencioso** no dia em que o
+código mudar.
+
+As quatro recusas são distintas, e isso importa:
+
+| programa | motivo |
+|---|---|
+| `captura`, `composicao`, `closure_gc` | lambda |
+| `curry`, `parcial` | aplicação **não saturada** |
+| `ordem_superior`, `print_valor` | chamar um **local** (indireta) |
+| `lambda` | aplicar uma **expressão** |
+
+### Dois runtimes sobre o mesmo `.wasm`
+
+Mesma disciplina do `p09-silicon` com Icarus e Verilator: se dois mecanismos
+independentes concordam, o resultado não depende de um deles.
+
+```
+ok   wat/dois-runtimes   node == wasm-interp (padrao de bits), nos 8 modulos
+```
+
+**E a comparação é por padrão de bits, não por texto** — porque o
+`wasm-interp` imprime `i64` **sem sinal**. O `-7` do `arit.fg` sai como
+`18446744073709551609`.
+
+Comparar o texto cru acusaria divergência em **todo número negativo**, e a
+divergência estaria no **impressor**, não no programa. Foi exatamente o que
+aconteceu na primeira tentativa, e o relatório parecia um defeito do backend.
+
+### Duas não-equivalências, declaradas em vez de descobertas
+
+- **`gc` é identidade aqui.** `gc n` força uma coleta na VM do P01 e devolve
+  `n`. Este backend não aloca no heap — o subconjunto de primeira ordem não tem
+  *closure* para alocar — então não há o que coletar. Um `gc` que
+  silenciosamente não faz nada seria exatamente o tipo de equivalência falsa
+  que este projeto existe para evitar.
+- **`i64.div_s` e `i64.rem_s` travam** (*trap*) em divisão por zero, enquanto a
+  VM do P01 tem comportamento próprio. Nenhum programa da suíte divide por
+  zero, e por isso a diferença **não aparece** — está registrada no
+  `hs/src/Wat.hs` para não ser descoberta depois.
+
+### E um defeito meu, pego antes de compilar
+
+As comparações no WASM devolvem `i32`, e a forge trabalha com `i64` em tudo —
+então cada uma precisa de `i64.extend_i32_u`, o que significa **dois**
+parênteses de fechamento, não um.
+
+A primeira versão do `watOp` devolvia só o nome da instrução, e `EBin` fechava
+um parêntese. **Todo programa com comparação sairia desbalanceado** — isto é,
+todo programa com `if`.
+
+Peguei lendo o próprio código antes de compilar. O `wat2wasm` também teria
+pegado, mas o sintoma seria um erro de parêntese numa linha gerada, e não a
+causa.
 
 ## A prova formal: o teste de ocorrência é necessidade lógica, não precaução
 

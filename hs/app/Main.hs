@@ -4,6 +4,7 @@
 --   forge types  prog.fg              imprime o tipo inferido de cada declaracao
 --   forge build  prog.fg -o prog.fbc  compila para bytecode do P01
 --   forge emit   prog.fg              imprime o .fasm equivalente
+--   forge wat    prog.fg              imprime o modulo WebAssembly em texto
 --   forge ast    prog.fg              imprime a arvore sintatica
 --
 -- A separacao entre @check@ e @build@ nao e cosmetica: o verificador de tipos
@@ -18,6 +19,7 @@ import Codegen
 import Infer
 import Parser
 import Types
+import Wat (compileWat)
 
 import qualified Data.ByteString as B
 import qualified Data.Map as M
@@ -38,6 +40,7 @@ usage = do
     , "  forge types <prog.fg>                tipo inferido de cada declaracao"
     , "  forge build <prog.fg> -o <prog.fbc>  compila para bytecode do P01"
     , "  forge emit  <prog.fg>                imprime o .fasm equivalente"
+    , "  forge wat   <prog.fg>                imprime o modulo WebAssembly (WAT)"
     , "  forge ast   <prog.fg>                imprime a arvore sintatica"
     , "  forge version"
     ]
@@ -88,6 +91,19 @@ main = do
       (prog, _) <- frontend path
       instrs <- lower prog
       putStr (toFasm instrs "main")
+
+    -- O backend WAT se liga a AST, e nao ao bytecode, e por isso NAO chama
+    -- `lower`. O motivo esta em hs/src/Wat.hs e vale repetir aqui: o
+    -- WebAssembly nao tem salto arbitrario, so block/loop/if/br, entao
+    -- traduzir o bytecode exigiria reconstruir a estrutura de controle que a
+    -- geracao de bytecode acabou de destruir -- o problema do `relooper`.
+    --
+    -- A AST ainda tem essa estrutura. `EIf` e um `if`.
+    ["wat", path] -> do
+      (prog, _) <- frontend path
+      case compileWat prog of
+        Left e  -> die' ("backend WAT: " ++ e)
+        Right w -> putStr w
 
     ["build", path, "-o", out] -> do
       (prog, _) <- frontend path
