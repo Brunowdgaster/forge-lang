@@ -59,6 +59,10 @@ declare -A CMD=(
   # Racket tambem nao compila para binario aqui -- ver o comentario no
   # ports/racket/roda.sh sobre por que `raco exe` nao entra.
   [racket]="bash ports/racket/roda.sh"
+  # Clojure tambem nao compila para binario aqui -- ver o comentario no
+  # ports/clojure/roda.sh sobre por que o AOT nao entra, e sobre o pacote do
+  # Debian nao ser a CLI oficial (`-M` nao existe nele).
+  [clojure]="bash ports/clojure/roda.sh"
   # SBCL compila o arquivo a cada invocacao. Nao ha binario, e `--script`
   # desliga o depurador -- sem isso uma condicao nao tratada abriria o
   # depurador interativo e o teste travaria esperando entrada.
@@ -87,13 +91,34 @@ declare -A COMO=(
   [fsharp]="cd ports/fsharp && dotnet build -c Release"
   [prolog]="sudo apt-get install -y swi-prolog-nox   (nao ha o que compilar)"
   [racket]="sudo apt-get install -y racket   (nao ha o que compilar)"
+  [clojure]="sudo apt-get install -y clojure   (nao ha o que compilar)"
   [lisp]="sudo apt-get install -y sbcl   (nao ha o que compilar)"
   [sml]="sudo apt-get install -y mlton   (o roda.sh compila sozinho)"
   [scheme]="sudo apt-get install -y guile-3.0   (nao ha o que compilar)"
   [scheme-mit]="sudo apt-get install -y mit-scheme   (nao ha o que compilar)"
 )
 
-ORDEM=(ocaml fsharp sml prolog racket lisp scheme scheme-mit)
+# A ORDEM e separada das tabelas CMD/COMO, e isso tem uma consequencia que
+# eu encontrei acrescentando o Clojure: registrar o porte nas duas tabelas e
+# roda-lo por nome (`verifica.sh clojure`) funcionou e deu 23/23 -- mas a
+# corrida COMPLETA nao o incluia, e o placar final dizia
+# "todos os portes inferem os mesmos tipos" sem te-lo rodado.
+#
+# Verde por omissao e o pior tipo de verde: ele nao falha, nao avisa, e a
+# frase do placar fica falsa sem que nada mude de cor.
+ORDEM=(ocaml fsharp sml prolog racket lisp scheme scheme-mit clojure)
+
+# E a guarda contra isso acontecer de novo: toda chave registrada em CMD tem
+# de estar na ORDEM.
+faltando=""
+for k in "${!CMD[@]}"; do
+    case " ${ORDEM[*]} " in *" $k "*) ;; *) faltando="$faltando $k" ;; esac
+done
+if [ -n "$faltando" ]; then
+    echo "ERRO: porte(s) registrado(s) em CMD e fora da ORDEM:$faltando" >&2
+    echo "      a corrida completa os pularia em silencio." >&2
+    exit 2
+fi
 [ $# -gt 0 ] && ORDEM=("$@")
 
 echo

@@ -21,7 +21,7 @@ jobs:
   # de arquivos muda o numero por um fator de 5,5x.
   portes:
     runs-on: ubuntu-latest
-    name: portes do verificador (OCaml, F#, SML, Prolog, Racket, Lisp, Scheme x2)
+    name: portes do verificador (OCaml, F#, SML, Prolog, Racket, Lisp, Scheme x2, Clojure)
     # Sem isto, o travamento de 44 minutos teria rodado ate o limite
     # padrao do GitHub, que e SEIS HORAS.
     timeout-minutes: 25
@@ -72,6 +72,13 @@ jobs:
           node --version
           sudo apt-get install -y -qq --no-install-recommends racket
           sudo apt-get install -y -qq sbcl
+          # O pacote `clojure` do Debian NAO e a CLI oficial (`clj`): e um
+          # involucro fino sobre `java -cp clojure.jar clojure.main`, e `-M`
+          # nao existe nele. Medido: o sintoma foi
+          # `FileNotFoundException: -M (No such file or directory)`, que parece
+          # erro de arquivo e e erro de interface.
+          sudo apt-get install -y clojure
+          clojure -e '(println (clojure-version))'
           # MLton compila programa inteiro e produz binario nativo. O
           # `ports/sml/roda.sh` o invoca sozinho se o fonte for mais novo que
           # o binario -- entao nao ha passo de build separado aqui.

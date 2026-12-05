@@ -1,11 +1,11 @@
 # Portes do verificador de tipos
 
-O mesmo Algoritmo W em **sete linguagens** — Haskell (a referência), OCaml,
+O mesmo Algoritmo W em **oito linguagens** — Haskell (a referência), OCaml,
 F#, **Standard ML**, **Prolog**, **Racket** e **Common Lisp** — com saída
 **byte a byte idêntica** nos 23 casos de `tests/`.
 
 ```
-bash ports/verifica.sh            # 23 casos × 6 portes contra a referência
+bash ports/verifica.sh            # 23 casos × 9 portes contra a referência
 bash ports/verifica.sh sml        # só esse
 ```
 
@@ -19,6 +19,63 @@ As quatro primeiras são da família ML e têm inferência própria. As três
 | **Prolog** | lógica | unificação nativa ajuda? (**não** — ver abaixo) |
 | **Racket** | Lisp, dinâmica | quanto do algoritmo depende do sistema de tipos de quem o escreve? |
 | **Common Lisp** | Lisp, **sem `match`** | quanto custa não ter casamento de padrão? |
+| **Clojure** | Lisp, **JVM sem TCO** | o que um runtime sem eliminação de chamada de cauda cobra? |
+
+### Clojure: o porte mais curto, e o único com um limite medido
+
+O Clojure entrou por último, e com duas restrições que **nenhuma das outras
+sete linguagens tem**:
+
+**1. A JVM não elimina chamada de cauda.** E o Clojure não finge que elimina:
+`recur` é explícito e só funciona em posição de cauda. O porte é o único onde
+"escrever o algoritmo naturalmente" encontra uma parede — e o
+[`limite.sh`](clojure/limite.sh) mede **onde** ela está:
+
+| | |
+|---|---|
+| referência em Haskell, 20 000 expressões encadeadas | **ok** |
+| porte em Clojure | aguenta **960**, estoura em **1024** |
+| maior caso de `tests/` | **5** |
+
+A folga real é de **192×**. É confortável — e agora é **conhecida** em vez de
+presumida.
+
+> **O número que eu escrevi primeiro estava errado.** Medi o limite bruto de
+> quadros da JVM (entre 4968 e 5000, com uma função de um quadro por nível) e
+> transportei o número para o comentário do porte como "estoura com 6000".
+>
+> O limite real é **cinco vezes menor**, porque o parser gasta vários quadros
+> por nível da linguagem: `parse-expr` → `parse-seq` → `parse-cmp` →
+> `parse-add` → `parse-mul` → `parse-unaria` → `parse-app` → `parse-atomo`.
+>
+> Era a mesma **medição**, aplicada ao problema errado.
+
+**2. Mutação é explícita e desencorajada.** O porte Racket usa uma `box` para
+o contador de variáveis frescas. Em Clojure o equivalente é um `atom`, que é
+*thread-safe* — uma garantia que aqui não serve para nada, porque o programa é
+sequencial. A alternativa purista (passar o contador como terceiro valor de
+retorno) faria cada chamada desempacotar três coisas em vez de duas; o Haskell
+esconde isso numa `StateT Int`, e Clojure não tem mônada de estado na
+biblioteca padrão.
+
+### E ele é o mais curto porque não declara nada
+
+| | linhas |
+|---|---|
+| Common Lisp | 415 |
+| Racket | 397 |
+| **Clojure** | **349** |
+
+São **48 linhas menos que o Racket**, e a causa é exatamente o que se perde: o
+Racket declara doze `struct` para a AST e os tipos; o Clojure usa **mapas com
+`:tag`** e não declara nada.
+
+`clojure.core.match` é biblioteca externa e este projeto não baixa nada, então
+o despacho é `case` sobre `:tag`, com desestruturação de mapa recuperando parte
+da legibilidade. **O que se perde é a verificação de aridade do padrão**: um
+`:tag` escrito errado não é erro — cai no `case` default.
+
+A concisão e a rede de segurança ausente são **o mesmo fato**.
 
 ### As linhas de código, e o resultado que não estava previsto
 
@@ -28,6 +85,7 @@ As quatro primeiras são da família ML e têm inferência própria. As três
 | F# | 496 |
 | Haskell (`Infer`+`Types`+`Parser`+`Lexer`) | 494 |
 | OCaml | 468 |
+| **Clojure** | **349** |
 | **Common Lisp** | **415** |
 | **Racket** | **397** |
 | **Prolog** | **338** |
