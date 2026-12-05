@@ -59,7 +59,7 @@ jobs:
           # verificador so precisa de `racket/base`, `racket/match`,
           # `racket/list`, `racket/string` e `racket/port` -- todos na
           # distribuicao minima.
-          sudo apt-get install -y -qq ghc ocaml swi-prolog-nox
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y -qq ghc ocaml swi-prolog-nox < /dev/null
           # wabt traz wat2wasm (montador) e wasm-interp (segundo executor).
           # O node ja vem na imagem do runner, e e o primeiro executor --
           # dois mecanismos independentes sobre o MESMO .wasm, que e a
@@ -67,29 +67,29 @@ jobs:
           #
           # Sem `-qq` neste: foi ele que escondeu, no p08, o apt abortando por
           # um nome de pacote errado.
-          sudo apt-get install -y wabt
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y wabt < /dev/null
           wat2wasm --version
           node --version
-          sudo apt-get install -y -qq --no-install-recommends racket
-          sudo apt-get install -y -qq sbcl
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends racket < /dev/null
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y -qq sbcl < /dev/null
           # O pacote `clojure` do Debian NAO e a CLI oficial (`clj`): e um
           # involucro fino sobre `java -cp clojure.jar clojure.main`, e `-M`
           # nao existe nele. Medido: o sintoma foi
           # `FileNotFoundException: -M (No such file or directory)`, que parece
           # erro de arquivo e e erro de interface.
-          sudo apt-get install -y clojure
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y clojure < /dev/null
           # `--no-install-recommends` NAO e economia: sem ele o emacs-nox
           # arrasta o POSTFIX, um servidor de correio, cujo debconf abre um
           # dialogo interativo e TRAVA a instalacao num runner sem terminal.
           # Medido numa maquina local: ~25 minutos parado no dialogo, com o
           # download ja concluido.
-          sudo apt-get install -y --no-install-recommends emacs-nox
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends emacs-nox < /dev/null
           emacs -Q --batch --eval '(princ (concat emacs-version " depth=" (number-to-string max-lisp-eval-depth)))'
           clojure -e '(println (clojure-version))'
           # MLton compila programa inteiro e produz binario nativo. O
           # `ports/sml/roda.sh` o invoca sozinho se o fonte for mais novo que
           # o binario -- entao nao ha passo de build separado aqui.
-          sudo apt-get install -y -qq mlton
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y -qq mlton < /dev/null
           ghc --version
           ocamlopt -version
           swipl --version
@@ -161,9 +161,9 @@ jobs:
           set -euo pipefail
           # Sem `-qq` aqui, de proposito: se este passo travar, o log tem de
           # mostrar em que comando.
-          sudo apt-get install -y guile-3.0
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y guile-3.0 < /dev/null
           guile --version | head -1
-          sudo apt-get install -y mit-scheme
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y mit-scheme < /dev/null
           # A sonda: um programa real, entrada fechada, saida INTEIRA (nenhum
           # `head`), e sem `|| true`.
           echo '(display "mit ok") (newline)' > /tmp/sonda.scm
@@ -212,7 +212,7 @@ jobs:
       # "Closed under the global context" -- lista de axiomas VAZIA -- e
       # falha se nao responder.
       - name: Coq, para a prova do teste de ocorrencia
-        run: sudo apt-get install -y -qq coq
+        run: sudo DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y -qq coq < /dev/null
 
       - name: as provas formais, em modo estrito
         env:
@@ -237,7 +237,7 @@ jobs:
       - name: instalar GHC
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ghc
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y -qq ghc < /dev/null
           ghc --version
 
       - name: compilar o forge
