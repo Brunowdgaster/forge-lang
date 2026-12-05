@@ -1,5 +1,83 @@
 # forge-lang — uma linguagem funcional com inferência total, compilando para a VM do P01
 
+<!-- APRESENTACAO: gerado por p12-toolbelt/lua/apresenta.lua -->
+
+## Sobre este repositório
+
+Este é **um de catorze repositórios** de um portfólio cuja finalidade é demonstrar
+domínio do **maior número possível de linguagens de programação** — hoje
+**102 linguagens distintas**, e cada uma **verificada por execução**, não
+por aparecer numa lista.
+
+O que isso quer dizer, concretamente: nenhuma linguagem entra na contagem
+por ter um arquivo no repositório. Ela entra quando existe uma suíte que a
+**roda** e compara o resultado com uma referência independente — e quando
+essa suíte passa na integração contínua, numa máquina limpa. São
+**121 de 132** itens feitos no conjunto.
+
+O índice — o plano dos catorze projetos, o ambiente completo e a contagem
+auditável — está em
+**[poliglota](https://github.com/Brunowdgaster/poliglota)**.
+
+### As doze linguagens deste projeto
+
+- **Clojure**
+- **Common Lisp**
+- **Coq**
+- **Emacs Lisp**
+- **F#**
+- **Haskell**
+- **OCaml**
+- **Prolog**
+- **Racket**
+- **Scheme**
+- **Standard ML**
+- **WebAssembly**
+
+O plano deste projeto previa **quinze**, e **doze** estão feitas. O que falta
+está nomeado no `ROADMAP.md` do índice, com o motivo — e o motivo nunca
+é *"depois eu vejo"*: é hardware que não existe aqui, conta paga, ou
+permissão que o ambiente nega.
+
+### As ferramentas usadas, e por quê
+
+Uma linguagem funcional com inferência de tipos, e **nove verificadores
+independentes** do mesmo algoritmo — porque "meu type-checker funciona" só
+vale se outra implementação concordar. Do `apt`: `ghc` (Haskell), `ocaml`,
+`swi-prolog`, `sbcl` (Common Lisp), `clojure`, `racket`, `emacs-nox` (Emacs
+Lisp) e o `wabt`, que monta o *backend* WebAssembly. O `.NET` entra pela ação
+oficial, para o verificador em F#.
+
+O `wabt` merece nota: ele estava instalado no **trabalho errado** da CI, e por
+isso o *backend* WebAssembly **nunca era verificado** — enquanto o log exibia
+`wat2wasm --version` e fazia a cobertura *parecer* existir. Corrigido, com
+`FORGE_EXIGE=1` para que ausência de ferramenta passe a ser falha.
+
+Toda ferramenta instalada para este portfólio está registrada no
+**[AMBIENTE.md](https://github.com/Brunowdgaster/poliglota/blob/main/AMBIENTE.md)**
+do índice — com versão, tamanho em disco, **o comando que a desinstala**
+e o motivo de ela existir. **Nada foi pago**: a regra declarada do
+portfólio é usar apenas o que é gratuito e sem cadastro.
+
+### Como foi desenvolvido
+
+Nove implementações do mesmo verificador, em nove famílias de linguagem
+diferentes, conferidas contra o mesmo corpus de programas — os que devem
+passar e os que devem ser **rejeitados**, com a mensagem certa.
+
+A lição mais cara deste repositório foi sobre o próprio placar: ele dizia
+*"suite completa (39 verificacoes)"* quando já eram **57**. Um rótulo escrito
+à mão não acompanha o código, então hoje o número é **contado** e há guarda
+que falha se o rótulo e a contagem divergirem.
+
+O método é o mesmo nos catorze repositórios: **a afirmação
+vem sempre com o comando que a verifica**. Quando uma ferramenta falta, a
+suíte diz `pulado` em vez de passar em silêncio — e a variável de
+ambiente **`P02_EXIGE=1`** transforma pulo em falha, que é o modo que a
+integração contínua usa. *Verde porque a ferramenta faltou* não é verde.
+
+<!-- FIM APRESENTACAO -->
+
 Compilador completo em Haskell: léxico, sintaxe, **inferência de tipos de
 Hindley-Milner** e geração de bytecode. O que sai daqui roda nas duas
 implementações independentes da VM do projeto
