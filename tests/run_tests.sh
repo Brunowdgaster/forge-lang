@@ -112,10 +112,31 @@ done
 # recusa.
 echo
 echo "--- wat: o backend de WebAssembly ---"
+# E PULAR AQUI JA PRODUZIU VERDE POR OMISSAO, achado numa auditoria.
+#
+# O `wabt` estava instalado na CI -- mas no job `portes`, que nao roda esta
+# secao. Entao o backend de WebAssembly nao era verificado em NENHUM job, e a
+# CI ficava verde. Pior: o job `portes` imprime `wat2wasm --version`, o que
+# faz a cobertura PARECER existir para quem le o log procurando o nome.
+#
+# Verde porque a ferramenta esta ausente nao e evidencia. Agora `FORGE_EXIGE=1`
+# recusa pular, e a CI o define -- mesma convencao do P02_PROVAS_EXIGE das
+# provas formais e do QLAB_EXIGE do p10-query-lab.
+exige_ou_pula() {  # $1 = ferramenta, $2 = como obter
+    if [ "${FORGE_EXIGE:-0}" = "1" ]; then
+        echo "  FALHA: $1 ausente e FORGE_EXIGE=1 -- $2"
+        echo "         (verde porque a ferramenta esta ausente nao e evidencia)"
+        fail=$((fail + 1))
+        return 1
+    fi
+    echo "  ($1 ausente -- $2; secao pulada)"
+    return 1
+}
+
 if ! command -v wat2wasm >/dev/null 2>&1; then
-    echo "  (wat2wasm ausente -- pacote wabt; secao pulada)"
+    exige_ou_pula wat2wasm "pacote wabt" || true
 elif ! command -v node >/dev/null 2>&1; then
-    echo "  (node ausente; secao pulada)"
+    exige_ou_pula node "pacote nodejs" || true
 else
     mkdir -p "$TMP/wat"
     n_ok=0
@@ -210,4 +231,31 @@ done
 
 echo
 echo "$pass passaram, $fail falharam"
+
+# ---------------------------------------------- o rotulo da CI, conferido
+#
+# ESTE ROTULO ESTAVA ERRADO: dizia "suite completa (39 verificacoes)" com esta
+# suite somando 57. Contagem escrita a mao, conferida por ninguem, envelhecida
+# em silencio -- exatamente como o "11 casos x 10 portes" do p01-metal-vm.
+#
+# Agora o numero do rotulo e lido do arquivo da CI e comparado com o que esta
+# suite realmente soma. Divergir e FALHA.
+#
+# O grep le a linha `- name:`, e nao qualquer linha do arquivo: um grep
+# ingenuo acharia o "39" escrito NESTE comentario, que e o erro que a guarda
+# equivalente do p01 cometeu na primeira execucao.
+CI_YML=".github/workflows/ci.yml"
+if [ -f "$CI_YML" ] && [ "$fail" -eq 0 ]; then
+    decl=$(grep -E '^[[:space:]]*-[[:space:]]*name:' "$CI_YML"            | grep -oE 'suite completa \([0-9]+ verificacoes\)'            | grep -oE '[0-9]+' | head -1)
+    total=$((pass + fail))
+    if [ -n "$decl" ] && [ "$decl" != "$total" ]; then
+        echo
+        echo "FALHA: a CI diz 'suite completa ($decl verificacoes)' e esta"
+        echo "       suite soma $total. Corrija o rotulo em $CI_YML --"
+        echo "       ele nao e decoracao."
+        exit 1
+    fi
+    [ -n "$decl" ] && echo "o rotulo da CI confere: $decl verificacoes"
+fi
+
 [ "$fail" -eq 0 ]

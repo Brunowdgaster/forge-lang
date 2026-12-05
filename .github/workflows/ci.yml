@@ -214,6 +214,23 @@ jobs:
       - name: Coq, para a prova do teste de ocorrencia
         run: sudo DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y -qq coq < /dev/null
 
+      # VERDE POR OMISSAO, achado numa auditoria e nao por falha de teste.
+      #
+      # A suite deste job imprime a secao "--- wat: o backend de WebAssembly
+      # ---" e logo abaixo "(wat2wasm ausente -- pacote wabt; secao pulada)".
+      # O wabt ESTAVA instalado na CI -- mas no job `portes`, que nao roda
+      # essa secao. Entao o backend de WebAssembly do compilador nao era
+      # verificado em NENHUM job, e a CI ficava verde.
+      #
+      # Pior: o job `portes` imprime `wat2wasm --version` no log, o que faz a
+      # cobertura PARECER existir para quem le o log procurando o nome.
+      #
+      # Verde porque a ferramenta esta ausente nao e evidencia. O pacote e de
+      # 2,4 MB e a secao leva segundos -- nao havia razao para ele faltar
+      # aqui, so nunca ninguem conferiu em qual job ele estava.
+      - name: wabt, para o backend de WebAssembly (wat2wasm + wasm-interp)
+        run: sudo DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y -qq wabt < /dev/null
+
       - name: as provas formais, em modo estrito
         env:
           # Exige o Coq. NAO exige o Agda: o arquivo em Agda esta escrito e
@@ -251,7 +268,16 @@ jobs:
           cmake --build /tmp/p01/build -j
           /tmp/p01/build/fvm version
 
-      - name: suite completa (39 verificacoes)
+      # O rotulo dizia "39 verificacoes" com a suite reportando 57 -- mais uma
+      # contagem escrita a mao que envelheceu em silencio. O run_tests.sh
+      # agora CONFERE este numero contra o que ele soma, e falha se divergir.
+      #
+      # FORGE_EXIGE=1 recusa pular secao por ferramenta ausente. Sem isso, a
+      # secao do backend WAT ficou pulada na CI sem ninguem notar, porque o
+      # wabt estava instalado no OUTRO job.
+      - name: suite completa (57 verificacoes)
+        env:
+          FORGE_EXIGE: "1"
         run: bash tests/run_tests.sh ./build/forge /tmp/p01/build/fvm
 
       # A mesma saida tem de rodar na VM em Rust do P01 tambem: e a prova de
@@ -259,7 +285,7 @@ jobs:
       - name: rodar tambem na VM em Rust do P01
         run: |
           cargo build --release --manifest-path /tmp/p01/rust/Cargo.toml
-          bash tests/run_tests.sh ./build/forge /tmp/p01/rust/target/release/fvm
+          FORGE_EXIGE=1 bash tests/run_tests.sh ./build/forge /tmp/p01/rust/target/release/fvm
 
       - name: tipos inferidos dos exemplos
         run: |
