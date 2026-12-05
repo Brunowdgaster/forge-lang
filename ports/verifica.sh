@@ -63,6 +63,10 @@ declare -A CMD=(
   # ports/clojure/roda.sh sobre por que o AOT nao entra, e sobre o pacote do
   # Debian nao ser a CLI oficial (`-M` nao existe nele).
   [clojure]="bash ports/clojure/roda.sh"
+  # Emacs Lisp: o `-Q` do roda.sh nao e otimizacao -- sem ele os arquivos de
+  # site imprimem "Loading ..." em stdout e a comparacao byte a byte quebra
+  # antes de qualquer questao de tipos.
+  [elisp]="bash ports/elisp/roda.sh"
   # SBCL compila o arquivo a cada invocacao. Nao ha binario, e `--script`
   # desliga o depurador -- sem isso uma condicao nao tratada abriria o
   # depurador interativo e o teste travaria esperando entrada.
@@ -92,6 +96,7 @@ declare -A COMO=(
   [prolog]="sudo apt-get install -y swi-prolog-nox   (nao ha o que compilar)"
   [racket]="sudo apt-get install -y racket   (nao ha o que compilar)"
   [clojure]="sudo apt-get install -y clojure   (nao ha o que compilar)"
+  [elisp]="sudo apt-get install -y --no-install-recommends emacs-nox   (nao ha o que compilar)"
   [lisp]="sudo apt-get install -y sbcl   (nao ha o que compilar)"
   [sml]="sudo apt-get install -y mlton   (o roda.sh compila sozinho)"
   [scheme]="sudo apt-get install -y guile-3.0   (nao ha o que compilar)"
@@ -106,7 +111,7 @@ declare -A COMO=(
 #
 # Verde por omissao e o pior tipo de verde: ele nao falha, nao avisa, e a
 # frase do placar fica falsa sem que nada mude de cor.
-ORDEM=(ocaml fsharp sml prolog racket lisp scheme scheme-mit clojure)
+ORDEM=(ocaml fsharp sml prolog racket lisp scheme scheme-mit clojure elisp)
 
 # E a guarda contra isso acontecer de novo: toda chave registrada em CMD tem
 # de estar na ORDEM.

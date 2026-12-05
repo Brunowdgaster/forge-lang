@@ -80,5 +80,18 @@ while [ $((hi - lo)) -gt $((lo / 10 + 1)) ]; do
 done
 echo
 printf '  fronteira: aguenta %d, estoura em %d\n' "$lo" "$hi"
+
+# ## A metrica desta linha estava ERRADA, e o numero publicado tambem
+#
+# A primeira versao usava `grep -c ';' tests/ok/*.fg`, que conta LINHAS
+# contendo `;` -- nao ocorrencias -- e so olhava `tests/ok/`. Ela devolvia 5.
+#
+# O maximo real e 8, em tests/ok/closure_gc.fg, e apareceu quando o porte em
+# Emacs Lisp mediu a mesma coisa com `tr -cd ';' | wc -c` e deu um numero
+# diferente. Duas medicoes minhas discordando sobre o mesmo fato e o que
+# levou a conferir qual estava certa.
+#
+# Consequencia: a folga publicada no ports/README.md era 192x (960/5) e o
+# valor correto e 120x (960/8). Corrigido la tambem.
 printf '  o maior caso de tests/ tem %d expressoes encadeadas\n' \
-    "$(grep -c ';' tests/ok/*.fg 2>/dev/null | cut -d: -f2 | sort -rn | head -1)"
+    "$(for f in tests/ok/*.fg tests/phase2/*.fg; do tr -cd ';' < "$f" | wc -c; done | sort -rn | head -1)"

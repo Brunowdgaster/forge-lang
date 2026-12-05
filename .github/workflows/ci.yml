@@ -21,7 +21,7 @@ jobs:
   # de arquivos muda o numero por um fator de 5,5x.
   portes:
     runs-on: ubuntu-latest
-    name: portes do verificador (OCaml, F#, SML, Prolog, Racket, Lisp, Scheme x2, Clojure)
+    name: portes do verificador (OCaml, F#, SML, Prolog, Racket, Lisp, Scheme x2, Clojure, Emacs Lisp)
     # Sem isto, o travamento de 44 minutos teria rodado ate o limite
     # padrao do GitHub, que e SEIS HORAS.
     timeout-minutes: 25
@@ -78,6 +78,13 @@ jobs:
           # `FileNotFoundException: -M (No such file or directory)`, que parece
           # erro de arquivo e e erro de interface.
           sudo apt-get install -y clojure
+          # `--no-install-recommends` NAO e economia: sem ele o emacs-nox
+          # arrasta o POSTFIX, um servidor de correio, cujo debconf abre um
+          # dialogo interativo e TRAVA a instalacao num runner sem terminal.
+          # Medido numa maquina local: ~25 minutos parado no dialogo, com o
+          # download ja concluido.
+          sudo apt-get install -y --no-install-recommends emacs-nox
+          emacs -Q --batch --eval '(princ (concat emacs-version " depth=" (number-to-string max-lisp-eval-depth)))'
           clojure -e '(println (clojure-version))'
           # MLton compila programa inteiro e produz binario nativo. O
           # `ports/sml/roda.sh` o invoca sozinho se o fonte for mais novo que
