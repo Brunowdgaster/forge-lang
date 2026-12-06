@@ -4,10 +4,31 @@
 
 ## Sobre este repositório — **P02 de 14**
 
-Este é o **projeto P02 — `forge-lang`**, o segundo de **catorze** repositórios de um
-portfólio cuja finalidade é demonstrar domínio do **maior número possível
-de linguagens de programação** — hoje **102 linguagens distintas**, e cada
+### O que este projeto faz
+
+**Uma linguagem de programação criada do zero.**
+
+Quando você escreve um programa, algo precisa ler o texto que você digitou,
+conferir se ele faz sentido e traduzi-lo para instruções que a máquina
+executa. Esse "algo" é um **compilador**, e é ele que está aqui.
+
+A linguagem criada tem uma característica incomum: você **nunca precisa dizer
+se uma coisa é número ou texto** — o compilador descobre sozinho, e reclama se
+você se contradisser. O que ele produz roda na máquina virtual do projeto
+**P01**, sem alteração.
+
+E o mesmo verificador foi escrito **nove vezes**, em nove linguagens, porque
+*"meu compilador funciona"* só vale se outra implementação concordar.
+
+### Por que ele existe
+
+Este é o **projeto P02 — `forge-lang`**, o segundo de **catorze projetos** de um portfólio
+cuja finalidade é demonstrar domínio do **maior número possível de
+linguagens de programação** — hoje **102 linguagens distintas**, e cada
 uma **verificada por execução**, não por aparecer numa lista.
+
+São catorze projetos em **quinze repositórios**: o décimo quinto é o **índice**, que guarda o
+plano, o ambiente e a contagem do conjunto — e não é um projeto.
 
 O que isso quer dizer, concretamente: nenhuma linguagem entra na contagem
 por ter um arquivo no repositório. Ela entra quando existe uma suíte que a
